@@ -26,18 +26,19 @@ $("#year").textContent = new Date().getFullYear();
 $("#menu-toggle").addEventListener("click", () => $("#main-nav").classList.toggle("open"));
 document.querySelectorAll("#main-nav a").forEach(a => a.addEventListener("click", () => $("#main-nav").classList.remove("open")));
 
-// La tarjeta completa abre el portafolio de su categoría; el enlace interno conserva su destino de paquetes.
-document.querySelectorAll(".service-card[data-portfolio-url]").forEach(card => {
-  const navigateToCategory = event => {
-    if (event.target.closest(".service-action")) return;
-    const destination = card.dataset.portfolioUrl;
+// Las tarjetas de «Soluciones» siempre llevan a sus paquetes.
+// El enlace interno conserva su comportamiento nativo y el portafolio queda separado.
+document.querySelectorAll(".service-card[data-package-url]").forEach(card => {
+  const navigateToPackages = event => {
+    if (event.target.closest("a, button")) return;
+    const destination = card.dataset.packageUrl;
     if (destination) window.location.assign(new URL(destination, document.baseURI).href);
   };
-  card.addEventListener("click", navigateToCategory);
+  card.addEventListener("click", navigateToPackages);
   card.addEventListener("keydown", event => {
     if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
-    navigateToCategory(event);
+    navigateToPackages(event);
   });
 });
 
@@ -68,16 +69,18 @@ async function loadSettings() {
   } catch(e) { console.warn("Configuración pública no disponible", e); }
 }
 const portfolioPreviewCategories = [
-  {key:"diseno-branding",label:"Diseño gráfico & branding",terms:["diseno","diseño","branding","marca","identidad","logotipo","logo","pieza grafica","publicidad"]},
-  {key:"fotografia-profesional",label:"Fotografía profesional",terms:["fotografia","fotografía","foto","sesion","sesión","retrato","producto","evento","cobertura","deporte","deportiva","xv","quince"]},
-  {key:"audiovisual",label:"Producción audiovisual",terms:["audiovisual","video","vídeo","reel","produccion","producción","contenido audiovisual"]},
-  {key:"digitales",label:"Comunicación digital",terms:["digital","redes","social","community","campana","campaña","marketing","publicaciones","contenido"]}
+  {key:"diseno-branding",label:"Diseño gráfico & branding",categories:["diseño gráfico","diseno grafico","branding"]},
+  {key:"fotografia-profesional",label:"Fotografía profesional",categories:["fotografía","fotografia","eventos","deportes","xv años"]},
+  {key:"audiovisual",label:"Producción audiovisual",categories:["producción audiovisual","produccion audiovisual"]},
+  {key:"gestion-marca",label:"Gestión de marca",categories:["gestión de marca","gestion de marca"]}
 ];
 function projectMatchesPreviewCategory(item, category) {
-  const text = normalize(`${item.category||""} ${item.title||""} ${item.description||""}`);
-  return category.terms.some(term => text.includes(normalize(term)));
+  // Clasificación estricta por el campo Categoría del administrador.
+  // No se usan título ni descripción para evitar cruces entre Diseño/Branding y Gestión de marca.
+  const projectCategory = normalize(item.category||"");
+  return category.categories.some(value => projectCategory === normalize(value));
 }
-function renderPortfolio(items, packageItems=[]) {
+function renderPortfolio(items) {
   const grid = $("#portfolio-grid");
   if (!grid) return;
   const uniqueItems = uniqueBy(items, x => `${normalize(x.title)}|${normalize(x.category)}`);
@@ -89,14 +92,7 @@ function renderPortfolio(items, packageItems=[]) {
     const matching = uniqueItems.filter(item => projectMatchesPreviewCategory(item,category));
     const project = matching.find(item => item.featured === true && (item.categoryCoverUrl || item.coverUrl || item.mediaUrl || item.imageUrl || item.youtubeId))
       || matching.find(item => item.coverUrl || item.mediaUrl || item.imageUrl || item.youtubeId);
-    const latestFirst = (a,b) => ((b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0));
-    const digitalCover = category.key === "digitales"
-      ? packageItems.filter(item => item.categoryFeatured === true && normalize(item.category).includes("gestion de redes") && item.categoryCoverUrl).sort(latestFirst)[0]?.categoryCoverUrl
-      : "";
-    const audiovisualCover = category.key === "audiovisual"
-      ? items.filter(item => item.featured === true && normalize(item.category).includes("produccion audiovisual") && item.categoryCoverUrl).sort(latestFirst)[0]?.categoryCoverUrl
-      : "";
-    const cover = digitalCover || audiovisualCover || project?.categoryCoverUrl || project?.coverUrl || project?.mediaUrl || project?.imageUrl || (project?.youtubeId ? `https://img.youtube.com/vi/${encodeURIComponent(project.youtubeId)}/hqdefault.jpg` : "");
+    const cover = project?.categoryCoverUrl || project?.coverUrl || project?.mediaUrl || project?.imageUrl || (project?.youtubeId ? `https://img.youtube.com/vi/${encodeURIComponent(project.youtubeId)}/hqdefault.jpg` : "");
     const target = `galeria.html?categoria=${encodeURIComponent(category.key)}`;
     const image = cover
       ? `<img src="${esc(optimizedImage(cover,760))}" alt="Miniatura de ${esc(category.label)}" loading="lazy" decoding="async">`
@@ -176,7 +172,6 @@ $("#contact-form").addEventListener("submit", async (e) => {
   void track("page_view");
   const portfolioPromise = getPublished("portfolio");
   const videosPromise = getPublished("videos");
-  const packagesPromise = getPublished("packages");
   const settingsPromise = loadSettings();
   const brandsPromise = getPublished("brands").then(renderBrands);
 
@@ -184,9 +179,5 @@ $("#contact-form").addEventListener("submit", async (e) => {
   const publishedItems = [...portfolioItems, ...videoItems];
   renderPortfolio(publishedItems);
 
-  // Al llegar los paquetes, se actualiza la miniatura personalizada de
-  // Comunicación digital si existe, sin retrasar el primer render del portafolio.
-  const packageItems = await packagesPromise;
-  renderPortfolio(publishedItems, packageItems);
   await Promise.all([settingsPromise, brandsPromise]);
 })();

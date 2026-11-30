@@ -40,3 +40,12 @@
 - En la página principal, las marcas con URL válida se renderizan como enlaces externos en pestaña nueva con `rel="noopener noreferrer"`; las marcas sin URL siguen como tarjetas normales.
 - Se aplica una validación adicional al renderizar datos recuperados de Firestore.
 - No se modificaron el orden manual, la consulta de marcas, las reglas de Firestore ni el diseño de las tarjetas.
+
+
+## Corrección funcional: navegación y separación de categorías (2026-11-30)
+- Las cuatro tarjetas de «02 / LO QUE HACEMOS» ahora abren directamente su página de paquetes correspondiente; el clic en «Explorar paquetes» conserva el mismo destino.
+- Las cuatro tarjetas de «03 / TRABAJO SELECCIONADO» se mantienen como acceso al portafolio por categoría.
+- La cuarta tarjeta del portafolio se identifica como «Gestión de marca» y usa el filtro independiente `gestion-marca`.
+- El formulario de administración permite asignar la categoría exacta «Gestión de marca» a proyectos y videos.
+- Los filtros de las tarjetas de categorías se basan en el campo Categoría guardado, no en coincidencias del título o descripción. «Gestión de marca» no se incorpora a «Diseño gráfico & branding».
+- Se conserva sin cambios `assets/img/favicon.svg` y las referencias existentes al favicon.
