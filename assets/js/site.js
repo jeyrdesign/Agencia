@@ -29,16 +29,20 @@ document.querySelectorAll("#main-nav a").forEach(a => a.addEventListener("click"
 // Las tarjetas de «Soluciones» siempre llevan a sus paquetes.
 // El enlace interno conserva su comportamiento nativo y el portafolio queda separado.
 document.querySelectorAll(".service-card[data-package-url]").forEach(card => {
-  const navigateToPackages = event => {
-    if (event.target.closest("a, button")) return;
+  const navigateToPackages = () => {
     const destination = card.dataset.packageUrl;
     if (destination) window.location.assign(new URL(destination, document.baseURI).href);
   };
-  card.addEventListener("click", navigateToPackages);
+  card.addEventListener("click", event => {
+    // Los enlaces internos apuntan al mismo paquete; el clic en cualquier
+    // punto de la tarjeta conserva un único destino de navegación.
+    if (event.target.closest("a")) event.preventDefault();
+    navigateToPackages();
+  });
   card.addEventListener("keydown", event => {
     if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
-    navigateToPackages(event);
+    navigateToPackages();
   });
 });
 
