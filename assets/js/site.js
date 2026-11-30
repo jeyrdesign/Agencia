@@ -26,19 +26,18 @@ $("#year").textContent = new Date().getFullYear();
 $("#menu-toggle").addEventListener("click", () => $("#main-nav").classList.toggle("open"));
 document.querySelectorAll("#main-nav a").forEach(a => a.addEventListener("click", () => $("#main-nav").classList.remove("open")));
 
-// Toda la tarjeta abre los paquetes de su categoría. El enlace interno también navega
-// directamente y no dispara la navegación duplicada de la tarjeta.
-document.querySelectorAll(".service-card[data-package-url]").forEach(card => {
-  const navigateToPackages = event => {
+// La tarjeta completa abre el portafolio de su categoría; el enlace interno conserva su destino de paquetes.
+document.querySelectorAll(".service-card[data-portfolio-url]").forEach(card => {
+  const navigateToCategory = event => {
     if (event.target.closest(".service-action")) return;
-    const destination = card.dataset.packageUrl;
+    const destination = card.dataset.portfolioUrl;
     if (destination) window.location.assign(new URL(destination, document.baseURI).href);
   };
-  card.addEventListener("click", navigateToPackages);
+  card.addEventListener("click", navigateToCategory);
   card.addEventListener("keydown", event => {
     if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
-    navigateToPackages(event);
+    navigateToCategory(event);
   });
 });
 
@@ -72,13 +71,13 @@ const portfolioPreviewCategories = [
   {key:"diseno-branding",label:"Diseño gráfico & branding",terms:["diseno","diseño","branding","marca","identidad","logotipo","logo","pieza grafica","publicidad"]},
   {key:"fotografia-profesional",label:"Fotografía profesional",terms:["fotografia","fotografía","foto","sesion","sesión","retrato","producto","evento","cobertura","deporte","deportiva","xv","quince"]},
   {key:"audiovisual",label:"Producción audiovisual",terms:["audiovisual","video","vídeo","reel","produccion","producción","contenido audiovisual"]},
-  {key:"digitales",label:"Gestión de redes & creación de contenidos",terms:["gestion de redes","gestion redes","manejo de redes","administracion de redes","redes sociales","social media","community manager","community management","creacion de contenidos","contenido para redes","contenido digital","gestion digital","marketing digital","campana digital","publicaciones","comunicacion digital"]}
+  {key:"digitales",label:"Comunicación digital",terms:["digital","redes","social","community","campana","campaña","marketing","publicaciones","contenido"]}
 ];
 function projectMatchesPreviewCategory(item, category) {
   const text = normalize(`${item.category||""} ${item.title||""} ${item.description||""}`);
   return category.terms.some(term => text.includes(normalize(term)));
 }
-function renderPortfolio(items) {
+function renderPortfolio(items, packageItems=[]) {
   const grid = $("#portfolio-grid");
   if (!grid) return;
   const uniqueItems = uniqueBy(items, x => `${normalize(x.title)}|${normalize(x.category)}`);
@@ -91,12 +90,13 @@ function renderPortfolio(items) {
     const project = matching.find(item => item.featured === true && (item.categoryCoverUrl || item.coverUrl || item.mediaUrl || item.imageUrl || item.youtubeId))
       || matching.find(item => item.coverUrl || item.mediaUrl || item.imageUrl || item.youtubeId);
     const latestFirst = (a,b) => ((b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0));
+    const digitalCover = category.key === "digitales"
+      ? packageItems.filter(item => item.categoryFeatured === true && normalize(item.category).includes("gestion de redes") && item.categoryCoverUrl).sort(latestFirst)[0]?.categoryCoverUrl
+      : "";
     const audiovisualCover = category.key === "audiovisual"
       ? items.filter(item => item.featured === true && normalize(item.category).includes("produccion audiovisual") && item.categoryCoverUrl).sort(latestFirst)[0]?.categoryCoverUrl
       : "";
-    // Todas las categorías, incluida Gestión de redes, usan la portada
-    // del proyecto/video destacado (o el más reciente si no hay destacado).
-    const cover = audiovisualCover || project?.categoryCoverUrl || project?.coverUrl || project?.mediaUrl || project?.imageUrl || (project?.youtubeId ? `https://img.youtube.com/vi/${encodeURIComponent(project.youtubeId)}/hqdefault.jpg` : "");
+    const cover = digitalCover || audiovisualCover || project?.categoryCoverUrl || project?.coverUrl || project?.mediaUrl || project?.imageUrl || (project?.youtubeId ? `https://img.youtube.com/vi/${encodeURIComponent(project.youtubeId)}/hqdefault.jpg` : "");
     const target = `galeria.html?categoria=${encodeURIComponent(category.key)}`;
     const image = cover
       ? `<img src="${esc(optimizedImage(cover,760))}" alt="Miniatura de ${esc(category.label)}" loading="lazy" decoding="async">`
@@ -109,20 +109,40 @@ function renderPortfolio(items) {
   $("#portfolio-note").textContent = "Explora nuestros proyectos por categoría.";
   document.dispatchEvent(new Event("jeyr:content-updated"));
 }
+function safeBrandUrl(value) {
+  const raw=String(value||"").trim();
+  if(!raw) return "";
+  try {
+    const parsed=new URL(raw);
+    return parsed.protocol==="https:" ? parsed.href : "";
+  } catch { return ""; }
+}
 function renderBrands(items) {
   items=uniqueBy(items,x=>x.logoHash||x.logoUrl||normalize(x.name));
+  // Las marcas con orden manual se muestran según orderIndex; las antiguas
+  // conservan su orden de consulta hasta que se organice desde el administrador.
+  items=items.map((item,index)=>({...item,__originalIndex:index})).sort((a,b)=>{
+    const av=Number(a.orderIndex),bv=Number(b.orderIndex),ah=Number.isFinite(av),bh=Number.isFinite(bv);
+    if(ah&&bh&&av!==bv)return av-bv;
+    if(ah!==bh)return ah?-1:1;
+    return a.__originalIndex-b.__originalIndex;
+  }).map(({__originalIndex,...item})=>item);
   const row = $("#brands-row");
   if (!row) return;
   if (!items.length) {
     row.innerHTML = `<div class="brand-tile brand-placeholder">Tu marca podría estar aquí</div><div class="brand-tile brand-placeholder">Creamos juntos</div><div class="brand-tile brand-placeholder">JEYR DESIGN</div>`;
     return;
   }
-  row.innerHTML = items.slice(0,12).map((x,i) => `
-    <div class="brand-tile" title="${esc(x.name || 'Marca colaboradora')}">
-      ${x.logoUrl
-        ? `<img class="brand-logo" src="${esc(optimizedImage(x.logoUrl,320,"auto:eco"))}" alt="${esc(x.name || 'Logotipo de marca')}" width="150" height="72" loading="lazy" decoding="async"${i<3?' fetchpriority="high"':''} sizes="(max-width: 650px) 42vw, 150px">`
-        : `<span class="brand-name-fallback">${esc(x.name || 'Marca colaboradora')}</span>`}
-    </div>`).join("");
+  row.innerHTML = items.slice(0,12).map((x,i) => {
+    const title=esc(x.name || "Marca colaboradora");
+    const content=x.logoUrl
+      ? `<img class="brand-logo" src="${esc(optimizedImage(x.logoUrl,320,"auto:eco"))}" alt="${esc(x.name || "Logotipo de marca")}" width="150" height="72" loading="lazy" decoding="async"${i<3?' fetchpriority="high"':''} sizes="(max-width: 650px) 42vw, 150px">`
+      : `<span class="brand-name-fallback">${title}</span>`;
+    const href=safeBrandUrl(x.url);
+    return href
+      ? `<a class="brand-tile" href="${esc(href)}" title="Visitar ${title}" target="_blank" rel="noopener noreferrer" aria-label="Visitar la página de ${title}">${content}</a>`
+      : `<div class="brand-tile" title="${title}">${content}</div>`;
+  }).join("");
   row.querySelectorAll(".brand-logo").forEach(img => img.addEventListener("error", () => {
     const fallback = document.createElement("span");
     fallback.className = "brand-name-fallback";
@@ -151,7 +171,22 @@ $("#contact-form").addEventListener("submit", async (e) => {
   } finally { button.disabled = false; button.innerHTML = 'Enviar consulta <span>↗</span>'; }
 });
 (async function init(){
-  track("page_view");
-  const [portfolioItems,videoItems] = await Promise.all([getPublished("portfolio"),getPublished("videos")]);
-  await Promise.all([loadSettings(), Promise.resolve(renderPortfolio([...portfolioItems,...videoItems])), getPublished("brands").then(renderBrands)]);
+  // Las consultas comienzan juntas; el portafolio no espera a los paquetes
+  // para mostrar las categorías y sus miniaturas iniciales.
+  void track("page_view");
+  const portfolioPromise = getPublished("portfolio");
+  const videosPromise = getPublished("videos");
+  const packagesPromise = getPublished("packages");
+  const settingsPromise = loadSettings();
+  const brandsPromise = getPublished("brands").then(renderBrands);
+
+  const [portfolioItems, videoItems] = await Promise.all([portfolioPromise, videosPromise]);
+  const publishedItems = [...portfolioItems, ...videoItems];
+  renderPortfolio(publishedItems);
+
+  // Al llegar los paquetes, se actualiza la miniatura personalizada de
+  // Comunicación digital si existe, sin retrasar el primer render del portafolio.
+  const packageItems = await packagesPromise;
+  renderPortfolio(publishedItems, packageItems);
+  await Promise.all([settingsPromise, brandsPromise]);
 })();

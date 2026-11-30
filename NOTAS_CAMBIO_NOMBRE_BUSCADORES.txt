@@ -1,0 +1,15 @@
+CAMBIOS DE NOMBRE PARA BUSCADORES
+
+Sitio público:
+- Los títulos SEO usan “Jeyr Design”.
+- Open Graph declara og:site_name como “Jeyr Design”.
+- La página principal incluye datos estructurados Schema.org WebSite y Organization con el nombre “Jeyr Design”.
+- La página principal declara canonical https://www.jeyrdesign.com/.
+
+Administración:
+- El título y la marca de interfaz usan “Jeyr ADMIN”.
+- El acceso y el dashboard incluyen noindex,nofollow para evitar que las rutas privadas aparezcan en Google.
+
+Importante:
+Google decide cómo presenta el nombre del sitio y puede reescribir títulos. Estos cambios aportan señales coherentes, pero no garantizan una actualización inmediata ni obligan a Google a mostrar exactamente el texto solicitado. Después de publicar, conviene solicitar una nueva indexación de la página principal desde Google Search Console.
+El logo gráfico original no se modificó.
