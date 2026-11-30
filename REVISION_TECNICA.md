@@ -49,3 +49,21 @@
 - El formulario de administración permite asignar la categoría exacta «Gestión de marca» a proyectos y videos.
 - Los filtros de las tarjetas de categorías se basan en el campo Categoría guardado, no en coincidencias del título o descripción. «Gestión de marca» no se incorpora a «Diseño gráfico & branding».
 - Se conserva sin cambios `assets/img/favicon.svg` y las referencias existentes al favicon.
+
+
+## Actualización: tarjetas 4:5, carruseles y marcas de gestión de redes (2026-11-30)
+**Archivos modificados:** `galeria.html`, `assets/js/gallery.js`, `admin/js/admin.js`, `admin/css/admin.css`, `README.md` y este documento. Favicon, logotipo, holograma, `index.html`, `style.css`, `site.js` y `motion.js` no se tocaron.
+
+**Tarjetas 4:5.** El CSS de `galeria.html` acumulaba cinco bloques de reglas contradictorias (4:3, 5:4, `auto`, `cover`/`contain`, `!important`). Se reemplazaron por un único bloque con marco 4:5, `object-fit: contain` y `object-position: center` para `.gallery-photo` y `.full-project`, con ajustes para tablet y móvil. La parte de la tarjeta con título/descripción mantiene una altura fija para que todas las tarjetas sean idénticas.
+
+**Carrusel.** Campos nuevos `publicationType` y `carouselImages` (compatibles con registros antiguos). Visor accesible con foco atrapado, teclado, deslizamiento táctil y precarga de las fotos contiguas.
+
+**Gestión de redes.** Causa: `gestion-digital.html` (marcas en `socialBrands`) quedó sin ningún enlace ni panel desde el portafolio; la tarjeta/filtro del portafolio solo leía la colección `portfolio`, por lo que mostraba una ventana vacía aunque las marcas existieran. Se añadió la lectura de `socialBrands` en `galeria.html` para los filtros «Gestión de marca» y «Comunicación digital».
+
+**Defectos previos corregidos porque afectaban directamente a estas funciones:**
+1. `body.page-enter` usaba `animation-fill-mode: both`, que dejaba un `transform` permanente en `<body>` y hacía que los visores `position:fixed` (incluido el visor de fotos que ya existía) se anclaran al documento y no a la pantalla. En `galeria.html` ahora usa `backwards`.
+2. En el administrador de Gestión digital, el separador de «Nombres que se mostrarán en la página» estaba mal escapado (`/\\r?\\n/`), por lo que solo la primera imagen recibía el título escrito y el resto quedaba como «Fotografía N». Ahora separa por líneas reales.
+
+**Validaciones ejecutadas (Chromium headless, Firebase y Cloudinary simulados, 102 comprobaciones):** proporción 4:5 y `contain` en escritorio (1280), tablet (768) y móvil (390) en portafolio general, galería individual y galería filtrada; carruseles como una sola tarjeta; visor (abrir, avanzar, retroceder, vuelta, teclado, deslizamiento, cerrar, sin mezcla entre carruseles, móvil); marcas por categoría sin mezclas; admin (selector, previsualizar, quitar, reordenar, guardar como una sola publicación, rechazo de 1 foto, editar, proyecto antiguo intacto); inicio y tarjetas «Lo que hacemos» sin cambios; `node --check` de todos los JS; parseo de HTML y referencias locales.
+
+**Límites:** no se probó contra el Firebase/Cloudinary reales ni en el dominio publicado, ni en navegadores distintos de Chromium (Safari/iOS y Firefox sin probar); el deslizamiento táctil se probó con eventos sintéticos, no en un dispositivo físico.

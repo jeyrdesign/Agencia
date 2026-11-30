@@ -31,8 +31,8 @@ Después de subir el código, abre Firebase Console → Firestore Database → R
 
 
 ### Presentación uniforme del portafolio
-- Las tarjetas del portafolio y las galerías usan un marco de proporción fija 4:3 y mantienen dimensiones consistentes dentro de cada cuadrícula.
-- Las fotografías se muestran completas, centradas y con `object-fit: contain`: no se recortan ni se estiran. Las verticales y cuadradas quedan centradas; las horizontales conservan su proporción dentro del marco.
+- Todas las tarjetas de fotografía (portafolio general, galerías filtradas y galería de cada proyecto) usan un marco vertical **4:5** (ancho:alto) definido en un único bloque de `galeria.html`.
+- Las fotografías se muestran completas, centradas y con `object-fit: contain`: no se recortan ni se estiran. Verticales, cuadradas y horizontales quedan centradas dentro del mismo marco; el espacio sobrante usa el fondo oscuro del sitio.
 
 
 ## Orden manual de marcas colaboradoras
@@ -44,3 +44,15 @@ En el panel `Admin → Marcas`, utiliza las flechas ↑ y ↓ de cada marca para
 - Si la marca tiene enlace, su tarjeta/logotipo en la página principal abre ese destino en una pestaña nueva.
 - Las marcas sin enlace continúan mostrándose como tarjetas no clicables.
 - El enlace se valida al guardar y se vuelve a validar al renderizar para evitar protocolos inseguros.
+
+
+## Publicaciones tipo carrusel
+- En `Administración > Portafolio`, al crear o editar un proyecto se elige **Fotografía individual** (comportamiento de siempre: portada + galería) o **Carrusel de fotografías**.
+- En modo carrusel se pueden agregar fotos en varias tandas (máx. 20, mínimo 2), previsualizarlas, retirarlas y reordenarlas con ↑ ↓ antes de guardar. La primera foto es la portada de la tarjeta.
+- Se guarda **un solo documento** en `portfolio` con los campos nuevos `publicationType: "carousel"` y `carouselImages: [{url,name,hash,...}]`. Los registros antiguos no tienen `publicationType` y siguen funcionando como proyectos normales. Cambiar un proyecto de tipo no borra los datos del otro tipo.
+- En la web, el carrusel es una sola tarjeta 4:5 con un indicador discreto de varias fotos; al abrirla se muestra un visor con flechas, deslizamiento táctil, teclado (← → Esc), contador `1/N` y botón de cierre.
+- No hace falta modificar `firebase/firestore.rules`.
+
+## Marcas de Gestión de redes en el portafolio
+- Las marcas de gestión de redes se guardan en la colección `socialBrands` (no en `portfolio`). Al abrir en el portafolio la categoría **Gestión de marca** o **Comunicación digital**, `galeria.html` muestra ahora esas marcas publicadas; cada una abre `gestion-digital.html?id=ID` con sus publicaciones y estadísticas.
+- Las demás categorías (p. ej. Diseño gráfico/Branding) no muestran este panel ni se mezclan con estos registros.

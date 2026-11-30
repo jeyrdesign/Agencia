@@ -21,3 +21,22 @@ button,input,textarea,select{min-height:42px}input[type=file]{padding:9px;backgr
 
 /* Orden manual de marcas colaboradoras */
 .brand-order-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:#9bb0c4;font-size:12px}.brand-order-actions>div{display:flex;gap:7px}.brand-order-actions button{min-width:38px;min-height:36px;padding:5px 10px;font-size:18px;line-height:1}.brand-order-actions button:disabled{opacity:.3;cursor:not-allowed;filter:grayscale(1)}
+
+/* Tipo de publicación y editor de carrusel */
+.pub-single,.pub-carousel{display:contents}
+.pub-single[hidden],.pub-carousel[hidden]{display:none}
+.form fieldset.pub-type{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#081725}
+.pub-type legend{padding:0 6px;font-size:12px;color:#9bb0c4}
+.form label.pub-type-option{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid #29465d;border-radius:10px;background:#0d1b2b;cursor:pointer}
+.form label.pub-type-option input{width:18px;min-width:18px;min-height:18px;padding:0;margin-top:2px;accent-color:#00bfff}
+.pub-type-option span{display:grid;gap:3px;line-height:1.4}.pub-type-option small{color:#9bb0c4;font-size:11px}
+.carousel-editor{padding:12px;border:1px solid var(--line);border-radius:12px;background:#081725}
+.carousel-items{display:grid;gap:8px;margin-top:8px}
+.carousel-item{display:grid;grid-template-columns:26px 64px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px;border:1px solid #29465d;border-radius:9px;background:#0d1b2b}
+.carousel-pos{font-size:11px;color:#72dcec;text-align:center}
+.carousel-item img{width:64px;height:64px;object-fit:cover;border-radius:6px;background:#06101a}
+.carousel-name{font-size:11px;line-height:1.35;color:#b7c9d6;overflow-wrap:anywhere}
+.carousel-actions{display:flex;gap:6px}
+.carousel-actions button{min-width:38px;min-height:38px;padding:0}
+.carousel-actions button:disabled{opacity:.35;cursor:default}
+@media(max-width:520px){.form fieldset.pub-type{grid-template-columns:1fr}.carousel-item{grid-template-columns:22px 52px minmax(0,1fr)}.carousel-item img{width:52px;height:52px}.carousel-actions{grid-column:1/-1;justify-content:flex-end}}

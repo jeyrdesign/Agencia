@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
 
 const $ = s => document.querySelector(s);
-const S = { user:null, data:{portfolio:[],videos:[],brands:[],socialBrands:[],packages:[],messages:[]}, loaded:{}, kind:null, item:null, busy:false, analytics:[] };
+const S = { user:null, data:{portfolio:[],videos:[],brands:[],socialBrands:[],packages:[],messages:[]}, loaded:{}, kind:null, item:null, busy:false, analytics:[], carousel:[] };
 const CLOUDINARY_DEFAULTS = { cloudName:"bktloafr", uploadPreset:"jeyr_unsigned" };
 let cloudConfigPromise = null;
 const names = {social:"Gestión digital",overview:"Resumen general",portfolio:"Portafolio",videos:"Videos de YouTube",brands:"Marcas colaboradoras",packages:"Servicios y paquetes",messages:"Mensajes",analytics:"Estadísticas",settings:"Configuración"};
@@ -193,14 +193,27 @@ function editor(kind,item=null) {
       ${["Fotografía","Eventos","Deportes","XV años","Diseño gráfico","Branding","Gestión de marca","Producción audiovisual",...(item?.category&&!['Fotografía','Eventos','Deportes','XV años','Diseño gráfico','Branding','Gestión de marca','Producción audiovisual'].includes(item.category)?[item.category]:[])].map(v=>`<option value="${esc(v)}" ${item?.category===v?"selected":(!item&&v==="Fotografía"?"selected":"")}>${esc(v)}</option>`).join("")}
     </select></label>
     <label class="wide">Descripción<textarea name="description" maxlength="1200">${esc(item?.description)}</textarea></label>
+    <fieldset class="wide pub-type"><legend>Tipo de publicación</legend>
+      <label class="pub-type-option"><input type="radio" name="publicationType" value="single" ${item?.publicationType==="carousel"?"":"checked"}><span><b>Fotografía individual</b><small>Funciona como hasta ahora: portada y fotografías de galería.</small></span></label>
+      <label class="pub-type-option"><input type="radio" name="publicationType" value="carousel" ${item?.publicationType==="carousel"?"checked":""}><span><b>Carrusel de fotografías</b><small>Varias fotografías en una sola tarjeta del portafolio.</small></span></label>
+    </fieldset>
+    <div class="pub-single" id="pub-single">
     <label>Portada del evento<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    </div>
     <label class="wide featured-toggle"><input type="checkbox" name="featured" value="true" ${item?.featured===true?"checked":""}><span>Mostrar este proyecto en «03 / TRABAJO SELECCIONADO»</span></label>
     <p class="hint wide">En la página principal se mostrarán hasta cuatro proyectos seleccionados. La portada conservará su proporción original.</p>
+    <div class="pub-single" id="pub-single-gallery">
     <label>Fotografías de la galería<input name="gallery" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
     <p class="hint wide">Puedes seleccionar varias fotos. El límite de 10 MB se aplica a cada fotografía por separado, no al peso total de la galería. Las imágenes que superen 9,5 MB se optimizan automáticamente. Se omitirán archivos repetidos y se conservarán las fotografías ya guardadas.</p>
     ${Array.isArray(item?.galleryImages)&&item.galleryImages.length?`<div class="wide existing-gallery-wrap"><b>Fotografías actuales</b><p class="hint">Marca las que deseas quitar de esta galería.</p><div class="existing-gallery">${item.galleryImages.map((photo,i)=>{const url=typeof photo==="string"?photo:photo?.url;const name=typeof photo==="object"?(photo.name||`Fotografía ${i+1}`):`Fotografía ${i+1}`;return `<label class="existing-photo"><input type="checkbox" name="removeGallery" value="${i}"><img src="${esc(url||"")}" alt=""><span>${esc(name)}</span></label>`;}).join("")}</div></div>`:""}
-    <label>Publicado<select name="published"><option value="true" ${item?.published!==false?"selected":""}>Sí</option><option value="false" ${item?.published===false?"selected":""}>No</option></select></label>
-    <div class="wide hint">${item?.galleryImages?.length||0} fotografías guardadas.</div>`;
+    <div class="wide hint">${item?.galleryImages?.length||0} fotografías guardadas.</div>
+    </div>
+    <div class="pub-carousel" id="pub-carousel" hidden>
+    <label class="wide">Fotografías del carrusel<input id="carousel-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+    <p class="hint wide">Puedes agregar fotografías en varias tandas (máximo ${CAROUSEL_MAX}). La primera será la portada de la tarjeta. Usa ↑ ↓ para cambiar el orden y ✕ para retirar una fotografía antes de publicar. Se conservan la proporción y el contenido originales de cada imagen.</p>
+    <div class="wide carousel-editor" id="carousel-list" aria-live="polite"></div>
+    </div>
+    <label>Publicado<select name="published"><option value="true" ${item?.published!==false?"selected":""}>Sí</option><option value="false" ${item?.published===false?"selected":""}>No</option></select></label>`;
   if(kind==="videos") html=`
     <label class="wide">Título del video<input name="title" required maxlength="100" value="${esc(item?.title)}"></label>
     <label>Categoría<select name="category" required>
@@ -252,8 +265,45 @@ function editor(kind,item=null) {
     <label class="wide featured-toggle"><input type="checkbox" name="categoryFeatured" value="true" ${item?.categoryFeatured===true?"checked":""}><span>Usar esta imagen como miniatura de la categoría en el panel inicial</span></label>
     <p class="hint wide">Esta opción se aplica cuando la categoría del paquete es «Gestión de redes + creación de contenidos». La miniatura es independiente de las imágenes y publicaciones de cada marca.</p>`;
   $("#editor-title").textContent=(item?"Editar ":"Nuevo ")+({portfolio:"proyecto",videos:"video de YouTube",brands:"marca",socialBrands:"marca digital",packages:"paquete"}[kind]);
-  $("#fields").innerHTML=html; $("#editor").showModal();
+  clearCarouselState();
+  $("#fields").innerHTML=html;
+  if(kind==="portfolio") initPublicationType(item);
+  $("#editor").showModal();
 }
+const CAROUSEL_MAX=20;
+function clearCarouselState(){S.carousel.forEach(x=>{if(x.preview)URL.revokeObjectURL(x.preview);});S.carousel=[];}
+function renderCarouselList(){
+  const box=$("#carousel-list"); if(!box) return;
+  const n=S.carousel.length;
+  box.innerHTML=n?`<p class="hint">${n} ${n===1?"fotografía seleccionada":"fotografías seleccionadas"} · ${n<2?"agrega al menos 2 para publicar un carrusel":"se guardarán como una sola publicación"}.</p><div class="carousel-items">${S.carousel.map((x,i)=>`<div class="carousel-item" data-index="${i}"><span class="carousel-pos">${i+1}</span><img src="${esc(x.preview||x.url||"")}" alt=""><span class="carousel-name">${esc(x.name||`Fotografía ${i+1}`)}${x.file?" · nueva":""}</span><div class="carousel-actions"><button type="button" data-act="up" ${i===0?"disabled":""} aria-label="Subir fotografía ${i+1}">↑</button><button type="button" data-act="down" ${i===n-1?"disabled":""} aria-label="Bajar fotografía ${i+1}">↓</button><button type="button" data-act="remove" aria-label="Quitar fotografía ${i+1}">✕</button></div></div>`).join("")}</div>`:'<p class="hint">Todavía no hay fotografías seleccionadas.</p>';
+}
+function initPublicationType(item){
+  const existing=Array.isArray(item?.carouselImages)?item.carouselImages:[];
+  const seen=new Set();
+  existing.forEach((photo,i)=>{const url=typeof photo==="string"?photo:photo?.url;if(!url)return;const hash=typeof photo==="object"?(photo.hash||""):"";const key=hash||url;if(seen.has(key))return;seen.add(key);S.carousel.push({key:`e${i}`,url,hash,name:(typeof photo==="object"&&photo.name)||`Fotografía ${i+1}`,orig:typeof photo==="object"?photo:{url}});});
+  const sync=()=>{const carousel=document.querySelector('input[name="publicationType"]:checked')?.value==="carousel";$("#pub-carousel").hidden=!carousel;$("#pub-single").hidden=carousel;$("#pub-single-gallery").hidden=carousel;};
+  document.querySelectorAll('input[name="publicationType"]').forEach(r=>r.addEventListener("change",sync));
+  sync(); renderCarouselList();
+  $("#carousel-files").addEventListener("change",e=>{
+    const input=e.currentTarget; let skipped=0,rejected=0;
+    for(const file of Array.from(input.files||[])){
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type)){rejected++;continue;}
+      if(S.carousel.length>=CAROUSEL_MAX){skipped++;continue;}
+      if(S.carousel.some(x=>x.file&&x.file.name===file.name&&x.file.size===file.size&&x.file.lastModified===file.lastModified)){skipped++;continue;}
+      S.carousel.push({key:`n${Date.now()}${Math.random().toString(36).slice(2,7)}`,file,name:file.name,preview:URL.createObjectURL(file)});
+    }
+    input.value=""; renderCarouselList();
+    if(rejected||skipped) note(`${rejected?`${rejected} archivo(s) no son JPG, PNG o WEBP y se omitieron. `:""}${skipped?`${skipped} archivo(s) se omitieron por estar repetidos o superar el máximo de ${CAROUSEL_MAX}.`:""}`);
+  });
+  $("#carousel-list").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-act]"); if(!b) return;
+    const i=Number(b.closest("[data-index]")?.dataset.index); if(!Number.isInteger(i)) return;
+    if(b.dataset.act==="remove"){const [gone]=S.carousel.splice(i,1);if(gone?.preview)URL.revokeObjectURL(gone.preview);}
+    else{const j=b.dataset.act==="up"?i-1:i+1;if(j>=0&&j<S.carousel.length)[S.carousel[i],S.carousel[j]]=[S.carousel[j],S.carousel[i]];}
+    renderCarouselList();
+  });
+}
+$("#editor").addEventListener("close",clearCarouselState);
 $("#close").onclick=$("#cancel").onclick=()=>$("#editor").close();
 $("#new-portfolio").onclick=()=>editor("portfolio"); $("#new-video").onclick=()=>editor("videos"); $("#new-brand").onclick=()=>editor("brands"); $("#new-social").onclick=()=>editor("socialBrands"); $("#new-package").onclick=()=>editor("packages");
 $("#editor-form").addEventListener("submit",async e=>{
@@ -267,6 +317,31 @@ $("#editor-form").addEventListener("submit",async e=>{
       data.title=String(f.get("title")||"").trim(); data.category=String(f.get("category")||"Fotografía").trim(); data.description=String(f.get("description")||"").trim(); data.featured=f.get("featured")==="true";
       const key=duplicateKey(kind,data), local=S.data.portfolio.find(x=>x.id!==item?.id&&duplicateKey(kind,x)===key);
       if(local) throw new Error("Ya existe un proyecto con ese título y categoría. Abre el existente para actualizarlo.");
+      data.publicationType=f.get("publicationType")==="carousel"?"carousel":"single";
+      if(data.publicationType==="carousel") {
+        // Una sola publicación con varias imágenes. No se tocan galleryImages/galleryCount,
+        // de modo que un proyecto antiguo no pierde datos si se cambia de tipo.
+        const picked=[...S.carousel], seenKeys=new Set(), ordered=[];
+        for(const entry of picked){
+          if(entry.file&&!entry.hash) entry.hash=await fingerprint(entry.file);
+          const key=entry.hash||entry.url;
+          if(!key||seenKeys.has(key)) continue;
+          seenKeys.add(key); ordered.push(entry);
+        }
+        if(ordered.length<2) throw new Error("Un carrusel necesita al menos 2 fotografías distintas.");
+        if(ordered.length>CAROUSEL_MAX) throw new Error(`Un carrusel admite como máximo ${CAROUSEL_MAX} fotografías.`);
+        const newOnes=ordered.filter(x=>x.file);
+        for(const entry of newOnes){
+          try {
+            note(`Subiendo fotografía ${newOnes.indexOf(entry)+1} de ${newOnes.length}: ${entry.file.name}`);
+            entry.url=await uploadToCloudinary(entry.file,"portfolio/carousels");
+          } catch(uploadError) {
+            throw new Error(`No se pudo subir "${entry.file.name}": ${uploadError?.message||"error de carga"}`);
+          }
+        }
+        const carouselImages=ordered.map(x=>x.file?{url:x.url,name:x.file.name,hash:x.hash,size:x.file.size,createdAt:Date.now()}:{...x.orig,url:x.url,...(x.hash?{hash:x.hash}:{})});
+        Object.assign(data,{carouselImages,coverUrl:carouselImages[0].url,mediaUrl:carouselImages[0].url,mediaType:"image"});
+      } else {
       const cover=f.get("cover"); let coverUrl=item?.coverUrl||item?.mediaUrl||item?.imageUrl||"";
       if(cover?.size) coverUrl=await uploadToCloudinary(cover,"portfolio/covers");
       if(!coverUrl) throw new Error("Selecciona una imagen de portada para el evento.");
@@ -291,6 +366,7 @@ $("#editor-form").addEventListener("submit",async e=>{
       }
       if(!galleryImages.length&&item?.mediaUrl&&!item?.galleryImages?.length&&item.mediaType!=="video") galleryImages.push({url:item.mediaUrl,name:item.title||"Fotografía"});
       Object.assign(data,{coverUrl,mediaUrl:coverUrl,mediaType:"image",galleryImages,galleryCount:galleryImages.length});
+      }
     }
     if(kind==="videos") {
       data.title=String(f.get("title")||"").trim();
@@ -328,7 +404,7 @@ $("#editor-form").addEventListener("submit",async e=>{
       if(data.history.length>24)throw new Error("Registra como máximo 24 meses de evolución por marca.");
       data.posts=String(f.get("posts")||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{const [type,title,url,reach,views,interactions]=line.split("|").map(x=>x.trim());if(!type||!title||!url)throw new Error(`Publicación inválida: ${line}. Usa tipo|título|URL y, opcionalmente, alcance|reproducciones|interacciones.`);if(!/^https:\/\//i.test(url))throw new Error(`La URL de esta publicación no es válida: ${url}`);const post={type,title,url};for(const [key,value] of [["reach",reach],["views",views],["interactions",interactions]])if(value!==undefined&&value!==""){const n=Number(value);if(!Number.isFinite(n)||n<0)throw new Error(`Métrica inválida en la publicación: ${line}`);post[key]=n;}return post;});
       if(data.posts.length>30)throw new Error("Registra como máximo 30 publicaciones por marca para mantener la página ligera.");
-      const mediaFiles=Array.from(f.getAll("socialMedia")).filter(x=>x instanceof File&&x.size);if(data.posts.length+mediaFiles.length>30)throw new Error("El máximo es de 30 publicaciones por marca. Guarda los cambios y agrega el resto después.");const customTitles=String(f.get("socialMediaTitles")||"").split(/\\r?\\n/).map(x=>x.trim());for(let i=0;i<mediaFiles.length;i++){const file=mediaFiles[i],url=await uploadToCloudinary(file,"social-brands/content");const title=customTitles[i]||`Fotografía ${i+1}`;data.posts.push({type:"Diseño / fotografía",title,url,mediaUrl:url});}
+      const mediaFiles=Array.from(f.getAll("socialMedia")).filter(x=>x instanceof File&&x.size);if(data.posts.length+mediaFiles.length>30)throw new Error("El máximo es de 30 publicaciones por marca. Guarda los cambios y agrega el resto después.");const customTitles=String(f.get("socialMediaTitles")||"").split(/\r?\n/).map(x=>x.trim());for(let i=0;i<mediaFiles.length;i++){const file=mediaFiles[i],url=await uploadToCloudinary(file,"social-brands/content");const title=customTitles[i]||`Fotografía ${i+1}`;data.posts.push({type:"Diseño / fotografía",title,url,mediaUrl:url});}
       if(data.profileUrl&&!/^https:\/\//i.test(data.profileUrl))throw new Error("El enlace del perfil debe comenzar con https://.");
     }
     if(kind==="packages") {
@@ -374,7 +450,7 @@ function bindCards(){
     catch(err){console.error(err);note(readableError(err));b.disabled=false;}
   });
 }
-function drawPortfolio(){const a=S.data.portfolio;$("#portfolio-list").innerHTML=a.map(x=>`<article class="card">${(x.coverUrl||x.mediaUrl)?`<img src="${esc(x.coverUrl||x.mediaUrl)}" alt="${esc(x.title)}" loading="lazy" decoding="async">`:""}<h3>${esc(x.title)}</h3><p>${esc(x.category)} · ${Number(x.galleryCount??x.galleryImages?.length??0)} fotografías · ${x.published?"Publicado":"Oculto"}</p><p>${x.featured?"★ Seleccionado para Trabajo seleccionado":"No destacado"}</p>${cardActions("portfolio",x.id)}</article>`).join("")||"Sin eventos todavía.";bindCards();}
+function drawPortfolio(){const a=S.data.portfolio;$("#portfolio-list").innerHTML=a.map(x=>`<article class="card">${(x.coverUrl||x.mediaUrl)?`<img src="${esc(x.coverUrl||x.mediaUrl)}" alt="${esc(x.title)}" loading="lazy" decoding="async">`:""}<h3>${esc(x.title)}</h3><p>${esc(x.category)} · ${x.publicationType==="carousel"?`Carrusel de ${Array.isArray(x.carouselImages)?x.carouselImages.length:0} fotografías`:`${Number(x.galleryCount??x.galleryImages?.length??0)} fotografías`} · ${x.published?"Publicado":"Oculto"}</p><p>${x.featured?"★ Seleccionado para Trabajo seleccionado":"No destacado"}</p>${cardActions("portfolio",x.id)}</article>`).join("")||"Sin eventos todavía.";bindCards();}
 function drawVideos(){const a=S.data.videos;$("#videos-list").innerHTML=a.map(x=>`<article class="card"><a class="video-admin-thumb" href="${esc(x.youtubeUrl||`https://www.youtube.com/watch?v=${x.youtubeId||""}`)}" target="_blank" rel="noopener"><img src="${esc(x.categoryCoverUrl||`https://img.youtube.com/vi/${encodeURIComponent(x.youtubeId||"")}/hqdefault.jpg`)}" alt="Miniatura de ${esc(x.title)}" loading="lazy" decoding="async"><span>▶</span></a><h3>${esc(x.title)}</h3><p>${esc(x.category)} · ${x.published?"Publicado":"Oculto"}${x.featured?" · ★ Miniatura de categoría en inicio":""}${x.categoryCoverUrl?" · Portada personalizada":""}</p><a class="video-admin-link" href="${esc(x.youtubeUrl||`https://www.youtube.com/watch?v=${x.youtubeId||""}`)}" target="_blank" rel="noopener">Ver en YouTube ↗</a>${cardActions("videos",x.id)}</article>`).join("")||"Todavía no has agregado videos.";bindCards();}
 function orderedBrands(){
   return [...S.data.brands].map((item,index)=>({...item,__originalIndex:index})).sort((a,b)=>{
