@@ -67,3 +67,12 @@
 **Validaciones ejecutadas (Chromium headless, Firebase y Cloudinary simulados, 102 comprobaciones):** proporción 4:5 y `contain` en escritorio (1280), tablet (768) y móvil (390) en portafolio general, galería individual y galería filtrada; carruseles como una sola tarjeta; visor (abrir, avanzar, retroceder, vuelta, teclado, deslizamiento, cerrar, sin mezcla entre carruseles, móvil); marcas por categoría sin mezclas; admin (selector, previsualizar, quitar, reordenar, guardar como una sola publicación, rechazo de 1 foto, editar, proyecto antiguo intacto); inicio y tarjetas «Lo que hacemos» sin cambios; `node --check` de todos los JS; parseo de HTML y referencias locales.
 
 **Límites:** no se probó contra el Firebase/Cloudinary reales ni en el dominio publicado, ni en navegadores distintos de Chromium (Safari/iOS y Firefox sin probar); el deslizamiento táctil se probó con eventos sintéticos, no en un dispositivo físico.
+
+
+## Ajuste de visualización de Reels en Gestión digital (2026-12-01)
+- Los Reels de Instagram se muestran en un marco vertical 9:16.
+- Se añadió `hidecaption=true` y un recorte controlado del iframe para intentar ocultar el encabezado de perfil y la zona inferior de la publicación, conservando el área del vídeo y el botón de reproducción.
+- El recorte se ajusta en móvil y escritorio.
+- Instagram controla el HTML interno del iframe; por ello, la posición exacta del perfil, el reproductor y los elementos inferiores puede variar según cambios de Instagram. No se puede garantizar la eliminación absoluta de esos elementos en todas las publicaciones.
+- El holograma (`assets/img/hero-hologram.svg`) se conserva intacto en esta entrega. La sustitución por la fotografía real queda pendiente de recibir la imagen que se utilizará.
+- No se modificaron datos, reglas Firebase, configuración Cloudinary ni otras funciones del sitio.
