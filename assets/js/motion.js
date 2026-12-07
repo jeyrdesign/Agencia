@@ -43,12 +43,16 @@
         const y = (event.clientY - rect.top) / rect.height - .5;
         heroArt.style.setProperty('--hero-x', `${x * 9}px`);
         heroArt.style.setProperty('--hero-y', `${y * 9}px`);
+        heroArt.style.setProperty('--hero-rotate-x', `${2.5 + (0.5 - y) * 3}deg`);
+        heroArt.style.setProperty('--hero-rotate-y', `${-7 + (x * 5)}deg`);
         frame = 0;
       });
     }, { passive: true });
     heroArt.addEventListener('pointerleave', () => {
       heroArt.style.setProperty('--hero-x', '0px');
       heroArt.style.setProperty('--hero-y', '0px');
+      heroArt.style.setProperty('--hero-rotate-x', '2.5deg');
+      heroArt.style.setProperty('--hero-rotate-y', '-7deg');
     }, { passive: true });
   }
 
